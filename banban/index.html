@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반반 보드</title>
+<meta name="claude:search" content="반쪽 색이 변한 전자잉크 액자(1200×1600)에 띄울 세로 화면을 만드는 도구. 왼쪽엔 점이 자동으로 붙는 할 일 목록을 쓰고 점의 크기 3단계와 색 6가지로 중요도와 카테고리를 나누며, 오른쪽엔 터미널 작업창 모양의 자유 메모를 쓴다. 디더링한 순수 6색 PNG로 저장하고 미리보기는 실물 색을 흉내 낸다. 크롬에서 열면 잉크카드 액자(HolyIOT-EPX)로 블루투스 직접 전송도 된다. 전자종이 할 일 보드, 이잉크 메모판.">
+<link rel="stylesheet" id="pf" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<link rel="stylesheet" id="gf" href="https://cdn.jsdelivr.net/npm/@fontsource/gaegu@5.3.0/700.css">
+<link rel="stylesheet" id="cf" href="https://cdn.jsdelivr.net/npm/@fontsource/nanum-gothic-coding@5.3.0/700.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131313);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#5f5e59,#a3a29c);--card:light-dark(#f1f1ee,#1e1e1d);--line:light-dark(#d6d5cf,#363632);--field:light-dark(#fff,#111);--stage:#18181a;--blue:#1f4fd8;--t1:light-dark(#dde5fb,#1b2950);--t2:light-dark(#adc0f4,#273d82)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+button,textarea{font:inherit;color:inherit}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+claude-header{display:flex;align-items:center;gap:12px;padding:14px max(16px,4vw) 10px;background:var(--stage);color:#f3f2ee}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.spec{margin-right:auto;color:#a2a19b;font-size:14px}
+main{display:grid}
+.stage{background:var(--stage);color:#f3f2ee;padding:10px max(16px,4vw) 22px}
+.dev{max-width:400px;margin:0 auto;background:#f6f6f3;border-radius:22px;padding:6%;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 -3px 0 #d4d4ce}
+#cv{display:block;width:100%;height:auto;border-radius:3px;background:#fff}
+.ctl{max-width:400px;margin:16px auto 0;display:flex;flex-wrap:wrap;gap:10px}
+.pill{border:0;min-height:44px;padding:0 18px;border-radius:10px;background:#2b2b2d;color:#d6d5cf;font-weight:600;cursor:pointer}
+.pill[aria-pressed=true]{background:#f3f2ee;color:#151515}
+.tip{max-width:400px;margin:10px auto 0;color:#9e9d97;font-size:13px}
+@media (min-width:900px){
+  main{grid-template-columns:minmax(380px,460px) minmax(0,1fr)}
+  .stage{position:sticky;top:0;align-self:start;min-height:100vh;padding-top:22px}
+}
+</style>
+<claude-header><h1>반반 보드</h1><span class="spec">1200×1600 · 세로</span></claude-header>
+<main>
+<section class="stage">
+  <div class="dev"><canvas id="cv" width="1200" height="1600" aria-label="액자 미리보기"></canvas></div>
+  <div class="ctl">
+    <button class="pill" id="sim" aria-pressed="true">실물 색</button>
+    <button class="pill" id="swap" aria-pressed="false">좌우 바꾸기</button>
+  </div>
+  <p class="tip">실물 색은 사진 보고 흉내 낸 대략값이야. 저장하거나 보내는 화면엔 6색 순수 픽셀만 들어가.</p>
+</section>
+
+<style>
+.eds{display:grid;gap:14px;align-content:start;padding:20px max(16px,4vw) 44px;max-width:760px;width:100%}
+.note{margin:0;color:var(--mute);font-size:13px}
+.card{display:grid;gap:12px;background:var(--card);border-radius:18px;padding:16px}
+.ch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.card h2{margin:0;font-size:20px;font-weight:800}
+.side{margin-left:6px;color:var(--mute);font-size:14px;font-weight:600}
+.mini{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+.mini button{min-height:38px;padding:0 12px;border:0;border-radius:9px;background:none;font-size:14px;font-weight:600;cursor:pointer}
+.mini button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.row:focus-within{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.dot{--c:#000}
+[data-c=k]{--c:#000}[data-c=w]{--c:#fff}[data-c=r]{--c:#e8261c}[data-c=y]{--c:#f2cb00}[data-c=b]{--c:#1f4fd8}[data-c=g]{--c:#169a43}
+.dot{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:none;cursor:pointer}
+.dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.dot[data-s="2"]::before{width:14px;height:14px}
+.dot[data-s="3"]::before{width:20px;height:20px}
+.dot[data-c=w]::before,.dot[data-c=k]::before,.pick [data-c=w],.pick [data-c=k]{box-shadow:inset 0 0 0 2px var(--ink)}
+.row.open .dot{background:var(--card)}
+.pick{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:4px 8px 10px}
+.pick div{display:flex;gap:6px}
+.pick button{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--field);cursor:pointer}
+.pick button[aria-pressed=true]{outline:3px solid var(--blue);outline-offset:1px}
+.pick .ps i{display:block;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.pick [data-s="2"] i{width:14px;height:14px}.pick [data-s="3"] i{width:20px;height:20px}
+.pick [data-c]{background:var(--c)}
+.row textarea{display:block;width:100%;min-height:44px;margin:0;padding:10px 12px 10px 0;border:0;background:transparent;resize:none;overflow:hidden;font-size:16px;line-height:1.5}
+.row textarea:focus-visible{outline:none}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.hint{color:var(--mute);font-size:13px}
+.ghost{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:none;font-size:14px;font-weight:600;cursor:pointer}
+#memo{width:100%;min-height:220px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:16px;line-height:1.5;resize:vertical}
+#memo.hand{font-family:Gaegu,Pretendard,sans-serif;font-size:21px;font-weight:700;line-height:1.35}
+#memo.term{font-family:"Nanum Gothic Coding",ui-monospace,monospace;font-weight:700}
+.fld{display:grid;gap:4px;color:var(--mute);font-size:14px}
+.fld input{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font-size:16px}
+.fld input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.save{display:grid;gap:8px}
+.acts{display:grid;gap:8px}
+.acts.two{grid-template-columns:minmax(0,1fr) auto}
+.primary{min-height:56px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.primary:disabled{opacity:.55;cursor:default}
+.second{min-height:56px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--field);font-size:16px;font-weight:700;cursor:pointer}
+#prog{width:100%;height:10px;accent-color:var(--blue)}
+.msg{min-height:1.5em;margin:0;font-weight:700}
+#fb{margin:0;max-width:260px}
+#fb img{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+#fb figcaption{margin-top:6px;color:var(--mute);font-size:13px}
+</style>
+<section class="eds">
+  <p class="note">처음 들어 있는 내용은 예시. 입력한 건 이 브라우저에 남아.</p>
+  <article class="card">
+    <div class="ch">
+      <h2>할 일<span class="side" id="tSide">왼쪽</span></h2>
+      <div class="mini" data-k="todo.bg" role="group" aria-label="할 일 바탕"><button id="tb-w" data-v="w">흰 바탕</button><button id="tb-k" data-v="k">검은 바탕</button></div>
+    </div>
+    <div class="mini" data-k="todo.cols" role="group" aria-label="한 줄 글자 수"><button id="tc-8" data-v="8">한 줄 8칸</button><button id="tc-9" data-v="9">9칸</button><button id="tc-10" data-v="10">10칸</button></div>
+    <div class="rows" id="rows"></div>
+    <div class="foot"><span class="hint">엔터로 다음 줄. 점을 누르면 크기 3단계와 색 6가지를 고를 수 있어. 같은 색끼리 카테고리로 묶으면 돼.</span><button class="ghost" id="clear">비우기</button></div>
+  </article>
+  <article class="card">
+    <div class="ch">
+      <h2>메모<span class="side" id="mSide">오른쪽</span></h2>
+      <div class="mini" data-k="memo.bg" role="group" aria-label="메모 바탕"><button id="mb-w" data-v="w">흰 바탕</button><button id="mb-k" data-v="k">검은 바탕</button></div>
+    </div>
+    <div class="mini" data-k="memo.font" role="group" aria-label="메모 모양"><button id="mf-term" data-v="term">터미널</button><button id="mf-sans" data-v="sans">고딕</button><button id="mf-hand" data-v="hand">손글씨</button></div>
+    <label class="fld" id="tw">창 제목<input type="text" id="mtitle" maxlength="24" placeholder="비우면 단추만 남음"></label>
+    <textarea id="memo" rows="7" placeholder="자유롭게"></textarea>
+    <span class="hint" id="th">#으로 시작하는 줄은 반전 띠로 강조돼. 공백은 그대로 살아서 줄 맞추기가 돼.</span>
+  </article>
+  <div class="save">
+    <div class="acts" id="acts">
+      <button class="primary" id="send" hidden>액자로 보내기</button>
+      <button class="primary" id="save">PNG 저장</button>
+    </div>
+    <progress id="prog" max="1" value="0" hidden aria-label="전송 진행"></progress>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <p class="note" id="btnote" hidden>이 브라우저에선 블루투스 전송이 안 돼. 안드로이드 크롬으로 열면 액자로 바로 보낼 수 있어.</p>
+    <figure id="fb" hidden><img id="fbimg" alt="저장용 PNG 1200×1600"><figcaption>길게 누르거나 우클릭해서 저장</figcaption></figure>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const FONT = 'Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+const HAND = 'Gaegu,Pretendard,"Apple SD Gothic Neo",sans-serif';
+const MONO = '"Nanum Gothic Coding",Pretendard,ui-monospace,monospace';
+const KEY = 'banban-board-v2', OLD = 'banban-board-v1';
+const W = 1200, H = 1600, MID = 600;
+const SZ = ['', '작게', '중간', '크게'];
+const CK = ['k', 'w', 'r', 'y', 'b', 'g'];
+const CN = {k:'검정', w:'흰색', r:'빨강', y:'노랑', b:'파랑', g:'초록'};
+const CHEX = {k:'#000', w:'#fff', r:'#f00', y:'#ff0', b:'#00f', g:'#0f0'};
+const $ = id => document.getElementById(id);
+const pad2 = n => String(n).padStart(2, '0');
+const clone = o => JSON.parse(JSON.stringify(o));
+
+const DEF = {
+  swap:false, sim:true,
+  todo:{bg:'w', cols:'10', rows:[{t:'원고 한 화 쓰기', s:3, c:'b'}, {t:'설정 화면 다듬기', s:2, c:'b'}, {t:'메일 답장', s:1, c:'r'}, {t:'택배 보내기', s:1, c:'r'}, {t:'30분 걷기', s:1, c:'g'}]},
+  memo:{bg:'k', font:'term', title:'~/memo', text:'# 마감\n금요일 밤 12시\n\n# 자주 쓰는 단축키\n⌘ + Space   검색\n⌘ + Tab     앱 전환\n⇧ + ⌘ + 4   영역 캡처'},
+  v:4
+};
+
+function clean(s){
+  const d = clone(DEF);
+  if (!s || typeof s !== 'object') return d;
+  d.swap = !!s.swap;
+  if (typeof s.sim === 'boolean') d.sim = s.sim;
+  if (s.todo && typeof s.todo === 'object') {
+    if (s.todo.bg === 'w' || s.todo.bg === 'k') d.todo.bg = s.todo.bg;
+    if (['8', '9', '10'].includes(String(s.todo.cols))) d.todo.cols = String(s.todo.cols);
+    if (Array.isArray(s.todo.rows)) {
+      const rows = s.todo.rows.filter(r => r && typeof r === 'object').slice(0, 60)
+        .map(r => ({
+          t:String(r.t ?? '').replace(/\n/g, ' '),
+          s:[1, 2, 3].includes(r.s) ? r.s : Math.max(1, Math.min(3, r.w | 0)),   // 예전 진하기(w)는 크기로 옮김
+          c:CK.includes(r.c) ? r.c : 'k'
+        }));
+      d.todo.rows = rows.length ? rows : [{t:'', s:1, c:'k'}];
+    }
+  }
+  if (s.memo && typeof s.memo === 'object') {
+    if (s.memo.bg === 'w' || s.memo.bg === 'k') d.memo.bg = s.memo.bg;
+    if (['term', 'sans', 'hand'].includes(s.memo.font)) d.memo.font = s.memo.font;
+    if (typeof s.memo.title === 'string') d.memo.title = s.memo.title;
+    if (typeof s.memo.text === 'string') d.memo.text = s.memo.text;
+  }
+  if (!(s.v >= 3)) d.memo.font = 'term';   // 터미널 모양을 처음 넣을 때 한 번만 바꿔 줌
+  return d;
+}
+/* 이전 반반 보드(v1)에 써 둔 할 일·메모를 옮겨 옴 */
+function fromOld(o){
+  const d = clone(DEF);
+  const zs = o && Array.isArray(o.zones) ? o.zones : [];
+  const rows = [];
+  zs.forEach(z => (z && Array.isArray(z.todo) ? z.todo : []).forEach(it => {
+    const t = it ? String(it.t ?? '').trim() : '';
+    if (t) rows.push({t, s:1, c:'k'});
+  }));
+  const memo = zs.map(z => z && typeof z.memo === 'string' ? z.memo.trim() : '').filter(Boolean).join('\n\n');
+  if (rows.length) d.todo.rows = rows;
+  if (memo) d.memo.text = memo;
+  return d;
+}
+function loadSaved(){
+  try {
+    const v2 = localStorage.getItem(KEY);
+    if (v2) return clean(JSON.parse(v2));
+    const v1 = localStorage.getItem(OLD);
+    if (v1) return fromOld(JSON.parse(v1));
+  } catch(e) {}
+  return clone(DEF);
+}
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+
+let S = clone(DEF);
+
+/* ---------- 그리기 ---------- */
+const ex = document.createElement('canvas'); ex.width = W; ex.height = H;
+const c = ex.getContext('2d', {willReadFrequently:true});
+const cv = $('cv'), pc = cv.getContext('2d');
+const setFont = (w, px, fam) => { c.font = `${w} ${px}px ${fam || FONT}`; };
+const tw = s => c.measureText(s).width;
+function rr(x, y, w, h, r){
+  c.beginPath(); c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+function wrap(text, maxW){
+  const lines = [];
+  for (const para of text.split('\n')) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { lines.push(''); continue; }
+    let line = '';
+    for (const w of words) {
+      const cand = line ? line + ' ' + w : w;
+      if (tw(cand) <= maxW) { line = cand; continue; }
+      if (line) lines.push(line);
+      let ch = Array.from(w);
+      while (ch.length > 1 && tw(ch.join('')) > maxW) {
+        let k = 1;
+        while (k < ch.length && tw(ch.slice(0, k + 1).join('')) <= maxW) k++;
+        lines.push(ch.slice(0, k).join(''));
+        ch = ch.slice(k);
+      }
+      line = ch.join('');
+    }
+    if (line) lines.push(line);
+  }
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+function todoLayout(rows, bw, s){
+  const ind = Math.round(s * 0.84), lh = s * 1.3, gap = s * 0.5;
+  let y = 0;
+  setFont(700, s);
+  const items = rows.map(r => {
+    const lines = wrap(r.t.trim(), bw - ind);
+    const it = {r, lines, widths:lines.map(tw), y};
+    y += lines.length * lh + gap;
+    return it;
+  });
+  return {items, total:y - gap, ind, lh};
+}
+
+function drawTodo(b, hx){
+  const rows = S.todo.rows.filter(r => r.t.trim());
+  if (!rows.length) return;
+  setFont(700, 100);
+  const em = tw('가'.repeat(+S.todo.cols)) / 100;   // 한글 N자 기준이라 띄어쓰기가 섞이면 N칸보다 조금 더 들어감
+  let lo = 24, hi = Math.min(72, Math.floor(b.w / (em + 0.84))), s = 24;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (todoLayout(rows, b.w, m).total <= b.h) { s = m; lo = m + 1; } else hi = m - 1; }
+  const L = todoLayout(rows, b.w, s), dark = S.todo.bg === 'k';
+  const fg = dark ? '#fff' : '#000', bgKey = dark ? 'k' : 'w';
+  c.save(); c.beginPath(); c.rect(b.x - 20, b.y - 12, b.w + 32, b.h + 24); c.clip();
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  setFont(700, s);
+  L.items.forEach(it => {
+    c.fillStyle = fg;
+    it.lines.forEach((ln, k) => c.fillText(ln, b.x + L.ind, b.y + it.y + L.lh * (k + 0.5)));
+    /* 점: 크기 3단계, 색 6가지. 바탕과 같은 색이면 테두리만 */
+    const rad = Math.max(6, s * [0, 0.13, 0.2, 0.28][it.r.s]);
+    const x0 = b.x + s * 0.3, y0 = b.y + it.y + L.lh / 2;
+    c.beginPath();
+    if (it.r.c === bgKey) {
+      const lw = Math.max(3, Math.round(s * 0.06));
+      c.arc(x0, y0, rad - lw / 2, 0, Math.PI * 2); c.lineWidth = lw; c.strokeStyle = fg; c.stroke();
+    } else {
+      c.arc(x0, y0, rad, 0, Math.PI * 2); c.fillStyle = CHEX[it.r.c]; c.fill();
+    }
+  });
+  c.restore();
+}
+
+/* 공백을 살린 줄바꿈: 공백에서 끊고, 긴 덩어리는 글자 단위로 */
+function wrapKeep(text, maxW){
+  const out = [];
+  let line = '';
+  for (const tk of text.match(/\s+|\S+/g) || []) {
+    if (tw(line + tk) <= maxW) { line += tk; continue; }
+    if (/^\s+$/.test(tk)) { out.push(line); line = ''; continue; }
+    if (line.trim()) out.push(line.replace(/\s+$/, ''));
+    let ch = Array.from(tk);
+    while (ch.length > 1 && tw(ch.join('')) > maxW) {
+      let k = 1;
+      while (k < ch.length && tw(ch.slice(0, k + 1).join('')) <= maxW) k++;
+      out.push(ch.slice(0, k).join(''));
+      ch = ch.slice(k);
+    }
+    line = ch.join('');
+  }
+  if (line || !out.length) out.push(line);
+  return out;
+}
+
+/* 터미널 작업창: 반전 제목 막대 + 창 단추 + 고정폭 글씨 + 끝에 프롬프트와 커서 */
+function drawTerm(b){
+  const dark = S.memo.bg === 'k', fg = dark ? '#fff' : '#000', bg = dark ? '#000' : '#fff';
+  const fx = b.x - 12, fy = b.y - 10, fw = b.w + 24, fh = b.h + 20, bar = 58, lw = 4, r = 12;
+  c.strokeStyle = fg; c.lineWidth = lw;
+  rr(fx + lw / 2, fy + lw / 2, fw - lw, fh - lw, r); c.stroke();
+  c.fillStyle = fg;
+  c.beginPath(); c.moveTo(fx, fy + bar); c.lineTo(fx, fy + r); c.arcTo(fx, fy, fx + r, fy, r);
+  c.lineTo(fx + fw - r, fy); c.arcTo(fx + fw, fy, fx + fw, fy + r, r); c.lineTo(fx + fw, fy + bar); c.closePath(); c.fill();
+  c.fillStyle = bg;
+  for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(fx + 28 + k * 28, fy + bar / 2, 8, 0, Math.PI * 2); c.fill(); }
+  const title = S.memo.title.trim();
+  if (title) {
+    setFont(700, 26, MONO);
+    const left = fx + 112, room = fx + fw - 18 - left;
+    let t = title;
+    while (t.length > 1 && tw(t) > room) t = t.slice(0, -1);
+    if (t !== title) t = t.slice(0, -1) + '…';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(t, left + room / 2, fy + bar / 2 + 1);
+  }
+  const cx = fx + 24, cw = fw - 48, top = fy + bar + 22, ch = fh - bar - 44, lr = 1.42;
+  const items = S.memo.text.replace(/\s+$/, '').split('\n').map(l => {
+    const h = /^\s*#/.test(l);
+    return {h, t:h ? l.replace(/^\s*#+\s*/, '') : l};
+  });
+  const lay = sz => {
+    setFont(700, sz, MONO);
+    return items.map(it => it.t.trim() ? wrapKeep(it.t, cw - (it.h ? 20 : 0)) : ['']);
+  };
+  let lo = 16, hi = 40, s = 16;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    const n = lay(m).reduce((a, w) => a + w.length, 0) + 1;
+    if (n * m * lr <= ch) { s = m; lo = m + 1; } else hi = m - 1;
+  }
+  const wrapped = lay(s), lh = s * lr;
+  let y = top;
+  c.save(); c.beginPath(); c.rect(cx - 12, top - 4, cw + 24, ch + 8); c.clip();
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  items.forEach((it, i) => {
+    const wl = wrapped[i];
+    if (it.h && it.t.trim()) {
+      c.fillStyle = fg; c.fillRect(cx - 10, Math.round(y + 3), cw + 20, Math.round(wl.length * lh - 6));
+      c.fillStyle = bg;
+    } else c.fillStyle = fg;
+    wl.forEach(ln => { c.fillText(ln, cx + (it.h ? 10 : 0), y + lh / 2); y += lh; });
+  });
+  c.fillStyle = fg;
+  c.fillText('>', cx, y + lh / 2);
+  const gx = cx + tw('> ');
+  c.fillRect(Math.round(gx), Math.round(y + lh * 0.2), Math.round(s * 0.56), Math.round(lh * 0.6));
+  c.restore();
+}
+
+function drawMemo(b){
+  if (S.memo.font === 'term') return drawTerm(b);
+  const t = S.memo.text.replace(/\s+$/, '');
+  if (!t.trim()) return;
+  const hand = S.memo.font === 'hand', fam = hand ? HAND : FONT, lr = hand ? 1.3 : 1.36;
+  let lo = 24, hi = hand ? 104 : 84, s = 24;
+  while (lo <= hi) { const m = (lo + hi) >> 1; setFont(700, m, fam); if (wrap(t, b.w).length * m * lr <= b.h) { s = m; lo = m + 1; } else hi = m - 1; }
+  setFont(700, s, fam);
+  c.save(); c.beginPath(); c.rect(b.x - 8, b.y - 12, b.w + 16, b.h + 24); c.clip();
+  c.fillStyle = S.memo.bg === 'k' ? '#fff' : '#000'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  wrap(t, b.w).forEach((ln, k) => c.fillText(ln, b.x, b.y + s * lr * (k + 0.5)));
+  c.restore();
+}
+
+/* 스펙트라 6 기본색: 안티에일리어싱으로 생긴 중간색을 가장 가까운 색으로 */
+const PAL6 = [[0, 0, 0], [255, 255, 255], [255, 0, 0], [255, 255, 0], [0, 0, 255], [0, 255, 0]];
+function snap(){
+  const img = c.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    d[i + 3] = 255;
+    if ((r === 0 || r === 255) && (g === 0 || g === 255) && (b === 0 || b === 255) && !(b === 255 && r !== g)) continue;
+    let best = 0, bd = Infinity;
+    for (let k = 0; k < 6; k++) {
+      const p = PAL6[k], dr = r - p[0], dg = g - p[1], db = b - p[2], dd = dr * dr + dg * dg + db * db;
+      if (dd < bd) { bd = dd; best = k; }
+    }
+    d[i] = PAL6[best][0]; d[i + 1] = PAL6[best][1]; d[i + 2] = PAL6[best][2];
+  }
+  c.putImageData(img, 0, 0);
+  return img;
+}
+
+/* 사진에서 뽑은 대략 색. 키는 rgb 비트(r4 g2 b1), 값은 [정상인 왼쪽 반, 상한 오른쪽 반] */
+const SIM = {
+  0:[[33, 30, 42], [50, 58, 52]],     7:[[205, 212, 220], [172, 190, 100]],
+  4:[[178, 52, 46], [150, 62, 48]],   6:[[222, 196, 72], [190, 176, 70]],
+  1:[[47, 85, 184], [72, 90, 92]],    2:[[62, 128, 82], [104, 130, 72]]
+};
+const PURE = {0:[[0, 0, 0], [0, 0, 0]], 7:[[255, 255, 255], [255, 255, 255]], 4:[[255, 0, 0], [255, 0, 0]],
+              6:[[255, 255, 0], [255, 255, 0]], 1:[[0, 0, 255], [0, 0, 255]], 2:[[0, 255, 0], [0, 255, 0]]};
+const col = new Uint8Array(W * H * 3);
+/* 미리보기 전용: 실물 색으로 바꾼 뒤 평균을 내서, 화면에서 줄어들 때 무늬가 물결처럼 깨지지 않게 */
+function preview(img){
+  const s = img.data, T = S.sim ? SIM : PURE;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const p = y * W + x, i = p * 4, j = p * 3, h = x < MID ? 0 : 1;
+      const c3 = (T[((s[i] >> 7) << 2) | ((s[i + 1] >> 7) << 1) | (s[i + 2] >> 7)] || T[0])[h];
+      col[j] = c3[0]; col[j + 1] = c3[1]; col[j + 2] = c3[2];
+    }
+  }
+  /* 화면에 보이는 크기에 맞춰 k배 줄이고, 줄일 때 m×m 칸을 평균 */
+  const k = Math.max(1, Math.min(4, Math.floor(W / Math.max(1, cv.clientWidth * (window.devicePixelRatio || 1)))));
+  const m = Math.max(k, 2), w = Math.floor(W / k), h = Math.floor(H / k), n = m * m;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const out = pc.createImageData(w, h), o = out.data;
+  for (let oy = 0; oy < h; oy++) {
+    for (let ox = 0; ox < w; ox++) {
+      let r = 0, g = 0, b = 0;
+      for (let dy = 0; dy < m; dy++) {
+        const sy = Math.min(H - 1, oy * k + dy) * W;
+        for (let dx = 0; dx < m; dx++) {
+          const j = (sy + Math.min(W - 1, ox * k + dx)) * 3;
+          r += col[j]; g += col[j + 1]; b += col[j + 2];
+        }
+      }
+      const i = (oy * w + ox) * 4;
+      o[i] = r / n; o[i + 1] = g / n; o[i + 2] = b / n; o[i + 3] = 255;
+    }
+  }
+  pc.putImageData(out, 0, 0);
+  lastImg = img;
+}
+let lastImg = null;
+const ro = new ResizeObserver(() => { if (lastImg) preview(lastImg); });
+ro.observe(cv);
+
+let lastBlob = null, lastUrl = '', seq = 0, timer = 0;
+function draw(my){
+  const tx = S.swap ? MID : 0, mx = S.swap ? 0 : MID;
+  c.fillStyle = S.todo.bg === 'k' ? '#000' : '#fff'; c.fillRect(tx, 0, MID, H);
+  c.fillStyle = S.memo.bg === 'k' ? '#000' : '#fff'; c.fillRect(mx, 0, MID, H);
+  const box = hx => ({x:hx === 0 ? 40 : MID + 34, y:48, w:MID - 74, h:H - 96});
+  drawTodo(box(tx), tx);
+  drawMemo(box(mx));
+  preview(snap());
+  ex.toBlob(b => {
+    if (!b || my !== seq) return;
+    lastBlob = b;
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(b);
+    if (!$('fb').hidden) $('fbimg').src = lastUrl;
+  }, 'image/png');
+}
+async function render(){
+  const my = ++seq;
+  if (document.fonts && document.fonts.load) {
+    const txt = S.todo.rows.map(r => r.t).join(' ') + ' ' + S.memo.text + ' 0123456789';
+    const jobs = [700, 800].map(w => document.fonts.load(`${w} 40px Pretendard`, txt));
+    if (S.memo.font === 'hand') jobs.push(document.fonts.load('700 40px Gaegu', S.memo.text || '가'));
+    if (S.memo.font === 'term') jobs.push(document.fonts.load('700 40px "Nanum Gothic Coding"', S.memo.text + S.memo.title + '>~/'));
+    try { await Promise.all(jobs); } catch(e) {}
+  }
+  if (my === seq) draw(my);
+}
+function schedule(ms = 90){ clearTimeout(timer); timer = setTimeout(render, ms); }
+const changed = () => { persist(); schedule(); };
+
+/* ---------- 할 일 줄 편집 ---------- */
+const rowsEl = $('rows');
+const idx = el => [...rowsEl.children].indexOf(el.closest('.row'));
+const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+const dotLabel = r => `점 ${SZ[r.s]} · ${CN[r.c]} (눌러서 바꾸기)`;
+function rowEl(r, i){
+  const div = document.createElement('div');
+  div.className = 'row';
+  const b = document.createElement('button');
+  b.className = 'dot'; b.type = 'button'; b.dataset.s = r.s; b.dataset.c = r.c;
+  b.setAttribute('aria-label', dotLabel(r)); b.setAttribute('aria-expanded', 'false');
+  const ta = document.createElement('textarea');
+  ta.rows = 1; ta.id = `row${i}`; ta.value = r.t; ta.setAttribute('aria-label', `할 일 ${i + 1}`);
+  if (i === 0) ta.placeholder = '할 일 쓰고 엔터';
+  div.append(b, ta);
+  return div;
+}
+function buildRows(focusI, caret){
+  rowsEl.replaceChildren(...S.todo.rows.map(rowEl));
+  rowsEl.querySelectorAll('textarea').forEach(fit);
+  if (focusI == null) return;
+  const ta = rowsEl.children[focusI] && rowsEl.children[focusI].querySelector('textarea');
+  if (!ta) return;
+  ta.focus();
+  const p = caret == null ? ta.value.length : caret;
+  ta.setSelectionRange(p, p);
+}
+function splitRow(ta, caretZero){
+  const i = idx(ta);
+  if (i < 0) return;
+  const parts = ta.value.split('\n');
+  S.todo.rows[i].t = parts[0];
+  const add = parts.slice(1).map(t => ({t, s:1, c:S.todo.rows[i].c}));   // 새 줄은 윗줄 색을 이어받음
+  S.todo.rows.splice(i + 1, 0, ...add);
+  const last = i + add.length;
+  buildRows(last, caretZero ? 0 : S.todo.rows[last].t.length);
+}
+
+/* ---------- 저장 ---------- */
+let dl = null, dlAsked = false, dlDone = false;
+const say = t => { $('msg').textContent = t; };
+/* 클로드 안이 아니라 브라우저에서 이 파일을 직접 연 경우 */
+const TOP = (() => { try { return window.self === window.top; } catch (e) { return false; } })();
+const standalone = () => TOP && !window.claude;
+const fileName = () => { const d = new Date(); return `banban-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.png`; };
+function noSave(t){
+  $('save').hidden = true; $('fb').hidden = false;
+  if (lastUrl) $('fbimg').src = lastUrl;
+  say(t || '여기선 바로 저장이 안 됨. 아래 이미지를 길게 누르거나 우클릭해서 저장.');
+}
+function askDownloads(){
+  if (dlAsked || !window.claude || typeof window.claude.use !== 'function') return;
+  dlAsked = true;
+  dl = window.claude.use('downloads').then(n => n, () => null);
+  dl.then(n => { dlDone = true; if (!n) noSave(); });
+}
+async function save(){
+  if (!lastBlob) { say('이미지 만드는 중. 잠깐 뒤에 다시.'); return; }
+  if (standalone()) {
+    const a = document.createElement('a');
+    a.href = lastUrl; a.download = fileName();
+    document.body.append(a); a.click(); a.remove();
+    say('저장됨. 다운로드 폴더에 있어.');
+    return;
+  }
+  askDownloads();
+  if (!dl) { noSave(); return; }
+  if (!dlDone) say('저장 준비 중…');
+  const ns = await dl;
+  if (!ns) return;
+  try {
+    await ns.save({filename:fileName(), data:lastBlob});
+    say('저장됨. 액자 앱에서 이 이미지를 보내면 끝.');
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'declined') say('저장 취소됨.');
+    else if (code === 'rate_limited') say('잠깐 뒤에 다시 눌러 줘.');
+    else if (code === 'host_unavailable') noSave('이 앱에서는 파일 저장이 안 됨. 이 페이지를 브라우저로 열거나 아래 이미지를 길게 눌러 저장.');
+    else noSave('저장이 안 됐음. 아래 이미지를 길게 누르거나 우클릭해서 저장.');
+  }
+}
+
+/* ---------- 액자로 보내기: 잉크카드 액자(HolyIOT-EPX)에 블루투스로 직접 ----------
+   잉크카드 앱이 보내는 순서를 그대로 따름.
+   ac ff ca(기기 정보) → ac 20 ca 04 00 00 00 00(화면 정보: 가로·세로·조각 크기) → ac 2f ca(받을 준비)
+   → 조각마다 ac 02 [번호 2바이트] + 화면 데이터 → 액자가 91로 시작하는 알림을 주면 끝.
+   화면 데이터: 왼쪽 반(600×1600)을 위에서 아래로, 이어서 오른쪽 반. 한 바이트에 두 칸, 왼쪽 칸이 위 4비트. */
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // 액자 → 폰 알림
+const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // 폰 → 액자 쓰기
+const ADV = 0xdd0a;                                      // 액자가 광고에 싣는 서비스 번호
+const CODE = [0, 5, 6, 5, 3, 3, 2, 1];   // rgb 비트(r4 g2 b1) → 액자 색 번호. 0검정 1흰 2노랑 3빨강 5파랑 6초록
+/* 직접 연 페이지면 크롬이 기본으로 허용. 다른 페이지 안에 끼워진 경우(클로드 미리보기 등)는 허용됐을 때만 */
+const BT = !!(navigator.bluetooth && window.isSecureContext) && (TOP || (() => {
+  try { const p = document.permissionsPolicy || document.featurePolicy; return !!p && p.allowsFeature('bluetooth'); }
+  catch (e) { return false; }
+})());
+
+function packFrame(img){
+  const s = img.data, out = new Uint8Array(W * H / 2);
+  const code = i => CODE[((s[i] >> 7) << 2) | ((s[i + 1] >> 7) << 1) | (s[i + 2] >> 7)];
+  let o = 0;
+  for (const x0 of [0, MID]) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0, i = (y * W + x0) * 4; x < MID; x += 2, i += 8) out[o++] = (code(i) << 4) | code(i + 4);
+    }
+  }
+  return out;
+}
+
+let dev = null, rxC = null, txC = null, waits = [], busy = false, idleT = 0, lock = null;
+const bound = new WeakSet();
+const hex = a => Array.from(a, v => v.toString(16).padStart(2, '0')).join(' ');
+function onNote(e){
+  const v = e.target.value, u = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  const k = waits.findIndex(w => w.pre.every((b, j) => u[j] === b));
+  if (k < 0) return;
+  const w = waits.splice(k, 1)[0];
+  clearTimeout(w.t); w.ok(u);
+}
+function expect(pre, ms){
+  const p = new Promise((ok, no) => {
+    const w = {pre, ok};
+    w.t = setTimeout(() => {
+      const k = waits.indexOf(w);
+      if (k >= 0) waits.splice(k, 1);
+      no(new Error('액자 응답 없음 (' + hex(pre) + ')'));
+    }, ms);
+    waits.push(w);
+  });
+  p.catch(() => {});
+  return p;
+}
+const put = v => rxC.writeValueWithResponse ? rxC.writeValueWithResponse(v) : rxC.writeValue(v);
+const blast = v => rxC.writeValueWithoutResponse ? rxC.writeValueWithoutResponse(v) : rxC.writeValue(v);
+async function ask(bytes, ms = 8000){
+  const p = expect(bytes.slice(0, 3), ms);   // 알림이 쓰기 응답보다 먼저 올 때도 있어서 먼저 기다려 둠
+  await put(Uint8Array.from(bytes));
+  return p;
+}
+
+async function link(){
+  if (!dev) {
+    dev = await navigator.bluetooth.requestDevice({
+      filters:[{namePrefix:'HolyIOT'}, {services:[ADV]}],
+      optionalServices:[NUS, ADV]
+    });
+    dev.addEventListener('gattserverdisconnected', () => { rxC = txC = null; });
+  }
+  if (dev.gatt.connected && rxC && txC) return;
+  const srv = await dev.gatt.connect();
+  let svc;
+  try { svc = await srv.getPrimaryService(NUS); } catch (e) { svc = await srv.getPrimaryService(ADV); }
+  const cs = await svc.getCharacteristics();
+  txC = cs.find(x => x.uuid === NUS_TX) || cs.find(x => x.properties.notify);
+  rxC = cs.find(x => x.uuid === NUS_RX) || cs.find(x => x !== txC && (x.properties.writeWithoutResponse || x.properties.write));
+  if (!txC || !rxC) throw Object.assign(new Error('no channel'), {name:'NoChannel'});
+  if (!bound.has(txC)) { txC.addEventListener('characteristicvaluechanged', onNote); bound.add(txC); }
+  await txC.startNotifications();
+}
+
+function btErr(e){
+  const n = e && e.name, m = String((e && e.message) || '');
+  if (n === 'NotFoundError') return /cancel|chooser/i.test(m) ? '액자 고르기를 취소함.' : '액자에서 전송 통로를 못 찾았어.';
+  if (n === 'NoChannel') return '액자에서 전송 통로를 못 찾았어.';
+  if (n === 'SecurityError') return '여기선 블루투스를 못 써. 크롬에서 https 주소로 열어 줘.';
+  if (n === 'NetworkError') return '연결이 끊겼어. 잉크카드 앱을 닫고 액자 가까이에서 다시 눌러 줘.';
+  if (n === 'NotSupportedError') return '이 브라우저는 이 전송 방식을 지원 안 해. 크롬으로 열어 줘.';
+  return '전송 실패: ' + (m || n || '알 수 없는 오류');
+}
+
+async function sendFrame(){
+  if (busy) return;
+  busy = true; clearTimeout(idleT);
+  waits.forEach(w => clearTimeout(w.t)); waits = [];   // 지난번에 실패하고 남은 기다림이 새 응답을 가로채지 않게
+  const btn = $('send'), prog = $('prog');
+  btn.disabled = true; prog.value = 0;
+  try {
+    say('액자 찾는 중…');
+    await link();   // 기기 고르기는 누른 직후에 열어야 해서 맨 앞
+    try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+    say('연결됨. 화면 준비 중…');
+    clearTimeout(timer); await render();   // 방금 고친 내용까지 반영
+    const data = packFrame(lastImg);
+    await ask([0xac, 0xff, 0xca]);
+    const r = await ask([0xac, 0x20, 0xca, 0x04, 0x00, 0x00, 0x00, 0x00]);
+    const w = r[6] << 8 | r[7], h = r[8] << 8 | r[9], CH = r[10] << 8 | r[11];
+    if (w !== W || h !== H) throw new Error(`액자 해상도가 달라 (${w}×${h})`);
+    if (!CH) throw new Error('액자가 조각 크기를 안 알려 줌');
+    const ready = await ask([0xac, 0x2f, 0xca]);
+    if (ready[3]) throw new Error('액자가 받을 준비가 안 됨 (' + ready[3] + ')');
+    const n = Math.ceil(data.length / CH), done = expect([0x91], 600000);   // 끝 알림은 전송 시간과 상관없이 받게 길게
+    prog.hidden = false;
+    for (let i = 0; i < n; i++) {
+      const part = data.subarray(i * CH, Math.min(data.length, (i + 1) * CH));
+      const pkt = new Uint8Array(4 + part.length);
+      pkt[0] = 0xac; pkt[1] = 0x02; pkt[2] = i >> 8; pkt[3] = i & 255; pkt.set(part, 4);
+      await blast(pkt);
+      if ((i & 15) === 15 || i === n - 1) { prog.value = (i + 1) / n; say(`보내는 중 ${Math.floor((i + 1) / n * 100)}%`); }
+    }
+    say('다 보냄. 액자 응답 기다리는 중…');
+    const ok = await Promise.race([done.then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 20000))]);
+    say(ok ? '보냈어. 액자가 화면을 바꾸는 중이야.' : '다 보냈는데 액자 응답이 없어. 화면이 바뀌는지 봐 줘.');
+    idleT = setTimeout(() => { try { if (dev && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) {} }, 60000);
+  } catch (e) {
+    const lost = dev && !dev.gatt.connected;   // 도중에 끊기면 null 오류 대신 끊김으로 안내
+    say(lost ? btErr({name:'NetworkError'}) : btErr(e));
+    try { if (dev && dev.gatt.connected) dev.gatt.disconnect(); } catch (_) {}
+  } finally {
+    busy = false; btn.disabled = false;
+    try { await lock?.release(); } catch (e) {}
+    lock = null;
+  }
+}
+
+/* ---------- 화면 ---------- */
+function writeUI(){
+  document.querySelectorAll('.mini').forEach(g => {
+    const [a, k] = g.dataset.k.split('.');
+    g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[a][k])));
+  });
+  $('sim').setAttribute('aria-pressed', String(S.sim));
+  $('swap').setAttribute('aria-pressed', String(S.swap));
+  $('tSide').textContent = S.swap ? '오른쪽' : '왼쪽';
+  $('mSide').textContent = S.swap ? '왼쪽' : '오른쪽';
+  $('memo').classList.toggle('hand', S.memo.font === 'hand');
+  $('memo').classList.toggle('term', S.memo.font === 'term');
+  $('tw').hidden = $('th').hidden = S.memo.font !== 'term';
+}
+
+let undoRows = null, undoTimer = 0;
+function bind(){
+  rowsEl.addEventListener('input', e => {
+    const ta = e.target;
+    if (ta.tagName !== 'TEXTAREA') return;
+    if (ta.value.includes('\n')) {
+      if (e.isComposing) return;
+      splitRow(ta, e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph');
+    } else {
+      const i = idx(ta);
+      if (i < 0) return;
+      S.todo.rows[i].t = ta.value; fit(ta);
+    }
+    changed();
+  });
+  rowsEl.addEventListener('compositionend', e => {
+    const ta = e.target;
+    if (ta.tagName === 'TEXTAREA' && ta.value.includes('\n')) { splitRow(ta, true); changed(); }
+  });
+  rowsEl.addEventListener('keydown', e => {
+    const ta = e.target;
+    if (ta.tagName !== 'TEXTAREA' || e.key !== 'Backspace' || e.isComposing) return;
+    if (ta.selectionStart !== 0 || ta.selectionEnd !== 0) return;
+    const i = idx(ta);
+    if (i > 0) {
+      e.preventDefault();
+      const prev = S.todo.rows[i - 1], caret = prev.t.length;
+      prev.t += ta.value; S.todo.rows.splice(i, 1);
+      buildRows(i - 1, caret); changed();
+    } else if (i === 0 && ta.value === '' && S.todo.rows.length > 1) {
+      e.preventDefault(); S.todo.rows.splice(0, 1); buildRows(0, 0); changed();
+    }
+  });
+  /* 점을 누르면 그 줄 아래에 크기·색 고르개가 열림 */
+  const syncPick = (row, r) => {
+    const b = row.querySelector('.dot');
+    b.dataset.s = r.s; b.dataset.c = r.c; b.setAttribute('aria-label', dotLabel(r));
+    row.querySelectorAll('.pick button').forEach(p => p.setAttribute('aria-pressed', String(p.dataset.s ? +p.dataset.s === r.s : p.dataset.c === r.c)));
+  };
+  const closePick = () => rowsEl.querySelectorAll('.row.open').forEach(row => {
+    row.classList.remove('open'); row.querySelector('.pick').remove();
+    row.querySelector('.dot').setAttribute('aria-expanded', 'false');
+  });
+  rowsEl.addEventListener('click', e => {
+    const dot = e.target.closest('.dot'), opt = e.target.closest('.pick button');
+    if (!dot && !opt) return;
+    const row = e.target.closest('.row'), r = S.todo.rows[idx(row)];
+    if (!r) return;
+    if (dot) {
+      const was = row.classList.contains('open');
+      closePick();
+      if (was) return;
+      const p = document.createElement('div');
+      p.className = 'pick';
+      p.innerHTML = '<div class="ps" role="group" aria-label="점 크기">' +
+        [1, 2, 3].map(n => `<button type="button" data-s="${n}" aria-label="${SZ[n]}"><i></i></button>`).join('') +
+        '</div><div class="pc" role="group" aria-label="점 색">' +
+        CK.map(k => `<button type="button" data-c="${k}" aria-label="${CN[k]}"></button>`).join('') + '</div>';
+      row.append(p); row.classList.add('open'); dot.setAttribute('aria-expanded', 'true');
+      syncPick(row, r);
+      return;
+    }
+    if (opt.dataset.s) r.s = +opt.dataset.s; else r.c = opt.dataset.c;
+    syncPick(row, r);
+    changed();
+  });
+  $('clear').addEventListener('click', () => {
+    clearTimeout(undoTimer);
+    if (undoRows) {
+      S.todo.rows = undoRows; undoRows = null; $('clear').textContent = '비우기';
+      buildRows(); changed(); return;
+    }
+    undoRows = clone(S.todo.rows);
+    S.todo.rows = [{t:'', s:1, c:'k'}];
+    buildRows(0, 0); changed();
+    $('clear').textContent = '되돌리기';
+    undoTimer = setTimeout(() => { undoRows = null; $('clear').textContent = '비우기'; }, 8000);
+  });
+  $('memo').addEventListener('input', e => { S.memo.text = e.target.value; changed(); });
+  $('mtitle').addEventListener('input', e => { S.memo.title = e.target.value; changed(); });
+  $('cf').addEventListener('load', () => schedule(0));
+  document.querySelectorAll('.mini').forEach(g => g.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const [a, k] = g.dataset.k.split('.');
+    S[a][k] = b.dataset.v; writeUI(); changed();
+  }));
+  $('sim').addEventListener('click', () => { S.sim = !S.sim; writeUI(); changed(); });
+  $('swap').addEventListener('click', () => { S.swap = !S.swap; writeUI(); changed(); });
+  $('save').addEventListener('click', save);
+  $('send').addEventListener('click', sendFrame);
+  $('pf').addEventListener('load', () => schedule(0));
+  $('gf').addEventListener('load', () => schedule(0));
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => schedule(40));
+}
+
+function start(data){
+  S = (data && data.todo) ? clean(data) : loadSaved();
+  $('memo').value = S.memo.text;
+  $('mtitle').value = S.memo.title;
+  buildRows(); writeUI(); bind(); schedule(0);
+  if (BT) { $('send').hidden = false; $('acts').classList.add('two'); $('save').className = 'second'; }
+  askDownloads();
+  const late = () => {
+    askDownloads();
+    if (!dlAsked && !standalone()) noSave();
+    if (!BT && standalone()) $('btnote').hidden = false;
+  };
+  if (document.readyState === 'complete') setTimeout(late, 0); else window.addEventListener('load', late);
+  window.claude?.hot?.snapshot?.(() => S);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
